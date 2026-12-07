@@ -18,6 +18,8 @@ Piano allineato alle linee guida provvisorie del professore (27 punti): motore d
 
 **Aggiornamento del 1° dicembre 2026.** Regole di gioco riviste: roster ristretto per l'esame con 15 tipi e doppi tipi, statistiche reali con fisico e speciale, combattimento in parallelo per velocità, effetti di stato come modificatori per tipo, boss sempre ottenuto più una scelta 1 di 3. Dettagli nelle sezioni 2.6 e 2.7 e in `docs/game-rules.md`.
 
+**Allineamento del 7 dicembre 2026.** Tolte le parti rimaste dalla versione precedente: niente più passive per Pokémon o per mossa (solo effetti di stato sbloccati dai boss), roster definitivo, prezzi dei Pokémon senza evoluzione aggiornati, monete perse con la sconfitta da tarare, simulazione dell'economia da rifare sul nuovo roster.
+
 ## 1. Architettura del progetto e stack tecnologico
 
 Scelta: client-server con motore Python e UI React. È la forma suggerita dalle linee guida: Python sul backend, framework moderno sul frontend, web app testata con Playwright. Il motore non conosce HTTP né il browser: riceve due squadre e un seed, restituisce un `BattleResult` con gli eventi tick per tick.
@@ -37,7 +39,7 @@ Framework frontend: React con dnd-kit, che gestisce il trascinamento anche al to
 
 | Livello | Scelta | Perché, nel gioco o per i criteri |
 | --- | --- | --- |
-| Linguaggio motore | Python 3.13: `dataclass(frozen=True, slots=True)`, `Enum`, `Protocol`, `ABC` | `Species` e `Move` immutabili; `Element` come enum; passive come protocolli |
+| Linguaggio motore | Python 3.13: `dataclass(frozen=True, slots=True)`, `Enum`, `Protocol`, `ABC` | `Species` e `Move` immutabili; `PokemonType` come enum; hook degli effetti di stato come protocolli |
 | Ambiente e dipendenze | uv con `pyproject.toml` + `uv.lock` | Stesso ambiente su Linux, macOS, Windows, in CI e nel container |
 | API | FastAPI + Pydantic v2 + Uvicorn | Schemi tipizzati → OpenAPI → tipi TypeScript generati |
 | Persistenza | SQLite dietro `RunRepository` (in memoria nei test) | Stato della run; insieme all'API vale il punto "Tecnologie" |
@@ -65,7 +67,7 @@ poketower/
 ├── .agents/
 │   └── skills/
 │       ├── add-species/SKILL.md
-│       ├── add-elemental-passive/SKILL.md
+│       ├── add-status-effect/SKILL.md
 │       ├── write-unit-test-aaa/SKILL.md
 │       ├── write-e2e-scenario/SKILL.md
 │       └── open-pull-request/SKILL.md
@@ -80,10 +82,10 @@ poketower/
 │   ├── pyproject.toml · uv.lock
 │   ├── src/poketower/
 │   │   ├── domain/                 # puro: niente I/O, niente FastAPI
-│   │   │   ├── elements.py         # Element, TypeChart
+│   │   │   ├── elements.py         # PokemonType, TypeChart
 │   │   │   ├── species.py          # Species, Move, Tier
 │   │   │   ├── unit.py             # PokemonUnit (istanza posseduta)
-│   │   │   ├── battle/             # engine, damage, sides, status, events, passives/
+│   │   │   ├── battle/             # engine, damage, sides, events, effects/
 │   │   │   ├── run/                # Run, FloorPlan, Rewards, RunModifier
 │   │   │   ├── shop/               # Shop, TierOdds, MergeService
 │   │   │   └── ports.py            # RandomSource, RunRepository, DataCatalog
@@ -131,7 +133,7 @@ Piramide: tanti test veloci sul motore, pochi E2E sui flussi che un giocatore pe
 
 | Livello | Cosa copre | Strumenti | Esempio nel gioco | Quando gira |
 | --- | --- | --- | --- | --- |
-| Unit dominio (circa 70%) | TypeChart, DamageCalculator, passive, TierOdds, MergeService, vite e monete della Run | pytest, `parametrize`, pytest-mock | Water Gun contro Fire = ×2; Electric contro Ground = 0 danni | Ogni push, su 3 sistemi operativi |
+| Unit dominio (circa 70%) | TypeChart, DamageCalculator, effetti di stato, TierOdds, MergeService, vite e monete della Run | pytest, `parametrize`, pytest-mock | Water Gun contro Charmander (Fire) = ×2; Electric contro Geodude (Rock/Ground) = 0 danni; Electric contro Gyarados (Water/Flying) = ×4 | Ogni push, su 3 sistemi operativi |
 | Contract (LSP) | La stessa suite su `TeamSide` e `BossSide` | pytest con fixture parametrizzate | Il boss risponde a `unit_at(slot)` per tutti e 6 gli slot | Ogni push |
 | Property (opzionale) | Invarianti | hypothesis | HP mai negativi; monete mai sotto zero; battaglia finita entro il tick massimo | Ogni push |
 | Golden replay | Regressioni del motore | JSON di eventi salvato | Battaglia con seed 42: log identico finché non si aggiorna lo snapshot di proposito | Ogni push |
@@ -202,9 +204,9 @@ Ogni argomento del corso ha un punto preciso del gioco in cui serve davvero. La 
 | --- | --- | --- | --- | --- |
 | 1 | Git | Tutto il repo | Un nuovo `data/species/pinsir.json` nasce *untracked*; modificato `type_chart.json` è *modified*; `git add -p` mette in *staged* solo il fix del moltiplicatore. `.gitignore` per `.venv/`, `__pycache__/`, `*.db`, `test-results/`. Branch brevi da `main`, rebase prima della PR, squash merge. `git bisect run uv run pytest tests/golden` per trovare il commit che ha cambiato una battaglia. Ogni commit in Conventional Commits e in inglese, controllato in CI | Storico pulito, tag `v0.1.0` e `v1.0.0`, una sessione di bisect documentata |
 | 2 | GitHub, PR, Actions | `.github/` | Repo pubblico con topic `unict-sqpd` e `unict-sqpd-2026-2027`. Issue con template "Bug", "Feature", "Balance"; Project board; milestone = sprint. Protezione di `main` con 1 approvazione obbligatoria. Review con commenti veri, non solo approvazioni. Label `ai-assisted` sulle PR prodotte con l'agente | Board, PR commentate, workflow verdi, nessuna PR aperta alla consegna |
-| 3 | Python, tipi, ambienti, OOP | `domain/`, `pyproject.toml` | `class Element(Enum)`; `@dataclass(frozen=True, slots=True) class Move(name: str, element: Element, power: int)`; `Protocol` per `RandomSource` e passive; `ABC Combatant`. Type hint su ogni parametro e valore di ritorno. Ambiente isolato con uv e lockfile. Nomi di specie e mosse in inglese (Water Gun, Hydro Pump) | Type checker a zero errori, nessun `type: ignore` |
-| 4 | Unit test, mock, patch, spy | `tests/unit` | Arrange-Act-Assert in ogni test. `parametrize` sulla matrice dei tipi (×2, ×0.5, ×0). Mock: un `RandomSource` finto con `chance()` sempre vero forza la paralisi di Pikachu. Patch: `mocker.patch.object(tier_odds, "roll", return_value=Tier.T3)` per lo store dopo il primo boss. Spy: `mocker.spy(DamageCalculator, "compute")` verifica che un Pokémon paralizzato non attacchi per 15 tick | Copertura ≥ 90% bloccante in CI |
-| 5 | E2E con Playwright | `tests/e2e` | Quattro flussi in Gherkin (BDD) su Page Object, con seed fisso e animazioni disattivate (`?seed=42&fast=1`): (a) nuova run → acquisto → schieramento → vittoria; (b) due Charmander → Charmeleon; (c) sconfitta → da 3 a 2 vite e metà monete; (d) piano 10 → boss → ricompensa. Locator per ruolo, etichetta o testo. Ogni flusso gira anche con viewport smartphone e tablet | Trace scaricabili dagli artifact della CI |
+| 3 | Python, tipi, ambienti, OOP | `domain/`, `pyproject.toml` | `class PokemonType(Enum)`; `@dataclass(frozen=True, slots=True) class Move(name: str, type: PokemonType, category: MoveCategory)` (la potenza dipende dal tier, non dalla mossa); `Protocol` per `RandomSource` e per gli hook degli effetti di stato; `ABC Combatant`. Type hint su ogni parametro e valore di ritorno. Ambiente isolato con uv e lockfile. Nomi di specie e mosse in inglese (Water Gun, Water Pulse, Hydro Pump) | Type checker a zero errori, nessun `type: ignore` |
+| 4 | Unit test, mock, patch, spy | `tests/unit` | Arrange-Act-Assert in ogni test. `parametrize` sulla matrice dei tipi (×2, ×0.5, ×0). Mock: un `RandomSource` finto con `chance()` sempre vero forza la paralisi di Pikachu quando il modificatore "Electric: paralisi" è attivo. Patch: `mocker.patch.object(tier_odds, "roll", return_value=Tier.T3)` per lo store dopo il primo boss. Spy: `mocker.spy(DamageCalculator, "compute")` verifica che un Pokémon paralizzato non attacchi per 15 tick | Copertura ≥ 90% bloccante in CI |
+| 5 | E2E con Playwright | `tests/e2e` | Quattro flussi in Gherkin (BDD) su Page Object, con seed fisso e animazioni disattivate (`?seed=42&fast=1`): (a) nuova run → acquisto → schieramento → vittoria; (b) due Charmander → Charmeleon; (c) sconfitta → da 3 a 2 vite e monete ridotte (importo da tarare); (d) piano 10 → boss → ricompensa. Locator per ruolo, etichetta o testo. Ogni flusso gira anche con viewport smartphone e tablet | Trace scaricabili dagli artifact della CI |
 | 6 | SOLID e Clean Code | `domain/battle`, `domain/shop` | Vedi 2.4. File piccoli divisi per scopo, funzioni sotto 20 righe, niente duplicazioni, costanti di bilanciamento in `economy.json` | ADR in `docs/adr/` |
 | 7 | CI/CD, debug, analisi statica | `.github/`, `.vscode/` | CI della sezione 1.7 partendo dalla pipeline di qd-starter-pack, su 3 sistemi operativi. `launch.json` con "API (uvicorn --reload)", "pytest file corrente", "Attach al container (debugpy :5678)". Breakpoint condizionale in `DamageCalculator.compute` con `tick == 120`. `PWDEBUG=1` per Playwright | Badge CI, screenshot di una sessione di debug nella relazione |
 | 8 | Docker | Root del repo | Immagine multi-stage e multi-architettura, `.dockerignore`, `compose.yaml`; pubblicata su ghcr.io a ogni merge su `main` | `docker compose up` funziona su un PC pulito |
@@ -227,7 +229,7 @@ Il professore valuta il modo in cui usate il coding agent, non un agente dentro 
 | Skill | Quando si usa | Cosa produce |
 | --- | --- | --- |
 | `add-species` | Nuovo Pokémon o evoluzione | JSON in `data/species/`, test parametrizzato su tier e catena evolutiva |
-| `add-elemental-passive` | Nuova passiva di tipo | Classe che implementa solo gli hook necessari, registrazione, unit test con `FixedRandom` e spy |
+| `add-status-effect` | Nuovo effetto di stato sbloccabile per tipo | Classe che implementa solo gli hook necessari, registrazione tramite `RunModifier`, unit test con `FixedRandom` e spy |
 | `write-unit-test-aaa` | Qualsiasi test unitario | Test AAA parametrizzato, con mock e spy dove servono |
 | `write-e2e-scenario` | Nuovo flusso utente | File `.feature`, step pytest-bdd, metodi del Page Object |
 | `open-pull-request` | Chiusura di un task | Titolo Conventional Commit, descrizione con il piano RPAC, checklist, label `ai-assisted` |
@@ -270,12 +272,12 @@ def simulate_runs(policy: str, runs: int = 500, seed: int = 0) -> RunStats:
 | Principio | Dove | Applicazione concreta | Cosa evita |
 | --- | --- | --- | --- |
 | **S**ingle Responsibility | `battle/` | `BattleEngine` orchestra i tick; `DamageCalculator` calcola il danno; `TypeChart` conosce solo i moltiplicatori; `StatusManager` gestisce paralisi e bruciature; `EventLog` registra | Un `Battle` da 600 righe che cambia per ogni nuova regola |
-| **O**pen-Closed | `battle/passives/` | Ogni passiva elementale è una classe registrata in `PASSIVES: dict[Element, Passive]`. Aggiungere la passiva Ghost significa un nuovo file e una riga di registrazione | `if element == ...` sparsi nel loop |
+| **O**pen-Closed | `battle/effects/` | Ogni effetto di stato (`Burn`, `Paralyze`, `Poison`, `Freeze`, `Confuse`, `Sleep`) è una classe registrata in `STATUS_EFFECTS: dict[str, StatusEffect]`. Un `RunModifier` lo attiva per un tipo. Aggiungere un effetto significa un nuovo file e una riga di registrazione | `if pokemon_type == ...` sparsi nel loop |
 | **L**iskov Substitution | `battle/sides.py` | `TeamSide` (6 Pokémon, barra HP condivisa) e `BossSide` (un'entità sui 6 slot, pool HP elevato) implementano `Combatant`: `unit_at(slot)`, `receive_damage(n)`, `is_defeated()`. La stessa suite di contract test gira su entrambi | Un boss che lancia eccezioni dove una squadra restituisce `None` |
-| **I**nterface Segregation | `passives/`, `run/` | Hook separati: `OnBattleStart`, `OnAttack`, `OnTick`. La paralisi Electric implementa solo `OnAttack`; la bruciatura Fire `OnAttack` + `OnTick`. Le passive permanenti dei boss sono `RunModifier` e non vedono il motore | Classi costrette a implementare hook vuoti |
+| **I**nterface Segregation | `effects/`, `run/` | Hook separati: `OnBattleStart`, `OnAttack`, `OnTick`. `Paralyze` implementa solo `OnAttack`; `Burn` `OnAttack` + `OnTick`. I modificatori generici (+1 moneta, reroll scontato…) sono `RunModifier` che non vedono il motore | Classi costrette a implementare hook vuoti |
 | **D**ependency Inversion | Tutto il dominio | Il motore dipende da `RandomSource` e `TypeChart`, `RunService` da `RunRepository`. In produzione `SeededRandom` e `SqliteRunRepository`; nei test `FixedRandom` e `InMemoryRunRepository`. FastAPI le inietta con `Depends` | `random.random()` dentro il motore: test non deterministici |
 
-Evoluzioni e mosse stanno nei dati: Squirtle → Wartortle → Blastoise e Water Gun → Hydro Pump → la mossa finale scelta da voi. `MergeService` legge `evolves_to` e non contiene nomi di Pokémon.
+Evoluzioni e mosse stanno nei dati: Squirtle → Wartortle → Blastoise e Water Gun → Water Pulse → Hydro Pump (elenco completo in `docs/game-design/moves.md`). `MergeService` legge `evolves_to` e non contiene nomi di Pokémon.
 
 ```python
 class OnAttack(Protocol):
@@ -285,7 +287,7 @@ class OnTick(Protocol):
     def on_tick(self, ctx: TickContext) -> list[BattleEvent]: ...
 
 @dataclass(frozen=True, slots=True)
-class ElectricParalysis:  # implements OnAttack only
+class Paralyze:  # implements OnAttack only
     chance: float = 0.25
     duration_ticks: int = 15
 
@@ -296,7 +298,7 @@ class ElectricParalysis:  # implements OnAttack only
         return [StatusApplied(tick=ctx.tick, slot=ctx.slot, status="paralyzed")]
 ```
 
-Regola di danno: quella della sezione 2.7. Le passive elementali diventano **effetti di stato** (`Burn`, `Paralyze`, …), ognuno una classe con i soli hook che gli servono (`OnAttack`, `OnTick`). Si attivano per tipo con un `RunModifier` scelto dopo un boss, quindi un modificatore deve poter registrare hook nel motore e non solo cambiare numeri. Il codice sopra resta valido rinominando `ElectricParalysis` in `Paralyze`; la skill `add-elemental-passive` diventa `add-status-effect`.
+Regola di danno: quella della sezione 2.7. Non esistono passive per Pokémon o per mossa: gli **effetti di stato** (`Burn`, `Paralyze`, …) sono classi con i soli hook che servono (`OnAttack`, `OnTick`) e si attivano per tipo con un `RunModifier` scelto dopo un boss. Un modificatore deve quindi poter registrare hook nel motore, non solo cambiare numeri.
 
 ### 2.5 Copertura dei criteri di valutazione
 
@@ -319,7 +321,7 @@ Ogni criterio ha un punto del piano che lo soddisfa e una prova da mostrare alla
 
 ### 2.6 Roster, tier ed economia
 
-Per l'esame il roster è un gruppo ristretto di Pokémon della prima generazione, ancora da scegliere, con i loro tipi reali (anche doppi), su 5 tier. Tutti i 151 arrivano solo dopo l'esame, se ne varrà la pena: servono solo nuovi file JSON. I boss dei piani 10–40 si possono ottenere in squadra; Mewtwo e Mew restano solo boss. Le statistiche base arrivano da PokeAPI e vengono scalate a un totale fisso per tier.
+Per l'esame il roster è un gruppo ristretto di Pokémon della prima generazione, definito qui sotto (55 forme nello store e 41 boss), con i loro tipi reali (anche doppi), su 5 tier. Tutti i 151 arrivano solo dopo l'esame, se ne varrà la pena: servono solo nuovi file JSON. I boss dei piani 10–40 si possono ottenere in squadra; Mewtwo e Mew restano solo boss. Le statistiche base arrivano da PokeAPI e vengono scalate a un totale fisso per tier.
 
 **Tipi.** I 15 tipi della prima generazione: Normal, Fire, Water, Electric, Grass, Ice, Fighting, Poison, Ground, Flying, Psychic, Bug, Rock, Ghost, Dragon. Ogni specie ha i suoi tipi reali, anche doppi: contro un doppio tipo i moltiplicatori si moltiplicano (Electric contro Gyarados, Water/Flying = ×4). Tabella dei moltiplicatori moderna ristretta ai 15 tipi, senza gli errori della prima generazione (Ghost contro Psychic).
 
@@ -348,7 +350,7 @@ Presenze di tipo nello store, contando i doppi tipi: Flying 9, Water 8, Poison 8
 
 **Esclusi (55).** Pre-evoluzioni dei boss (34): Weedle, Kakuna, Paras, Psyduck, Koffing, Grimer, Cubone, Diglett, Meowth, Spearow, Krabby, Growlithe, Poliwag, Poliwhirl, Slowpoke, Tentacool, Shellder, Eevee, Omanyte, Kabuto, Abra, Kadabra, Bellsprout, Weepinbell, Oddish, Gloom, Nidoran♀, Nidorina, Nidoran♂, Nidorino, Rhyhorn, Magikarp, Dratini, Dragonair. Assenti (21): Ekans, Arbok, Clefairy, Clefable, Jigglypuff, Wigglytuff, Venonat, Venomoth, Drowzee, Hypno, Farfetch'd, Doduo, Dodrio, Lickitung, Horsea, Seadra, Goldeen, Seaking, Chansey, Ditto, Porygon.
 
-**Statistiche normalizzate.** Lo script di importazione scala le statistiche base al totale del tier. Il totale fisso fa da correttivo: chi è più forte del suo tier viene depotenziato (per esempio Exeggutor, Magnezone, Crobat, Tangela, Mr. Mime), chi è più debole viene potenziato (per esempio Pidgeot, Raticate, Marowak). Il profilo resta: Raticate rimane veloce e fragile, Golem lento e corazzato. Ritocchi ulteriori si fanno per specie nel JSON con un campo `stat_modifier` in percentuale.
+**Statistiche normalizzate.** Lo script di importazione scala le statistiche base al totale del tier. Il totale fisso fa da correttivo: chi è più forte del suo tier viene depotenziato (per esempio Golbat, Primeape, Sandslash, Exeggutor, Starmie), chi è più debole viene potenziato (per esempio Metapod, Caterpie, Vulpix, Pikachu, Butterfree). Tabella completa in `docs/game-design/stats.md`. Il profilo resta: Raticate rimane veloce e fragile, Golem lento e corazzato. Ritocchi ulteriori si fanno per specie nel JSON con un campo `stat_modifier` in percentuale.
 
 **Merge.** Due copie uguali evolvono nello stadio successivo. Tre copie della stessa forma finale o senza evoluzione diventano una versione ★★ **shiny**, con il totale del tier successivo: un T3 ★★ vale un T4, un T4 ★★ vale un T5. Lo shiny è reso con un filtro di colore o un'icona, senza sprite ufficiali.
 
@@ -362,7 +364,7 @@ Presenze di tipo nello store, contando i doppi tipi: Flying 9, Water 8, Poison 8
 | 4 | 31–40 | T4 | +1 slot (6); finali delle linee a 3 stadi; finali T3 nello store |
 | 5 | 41–50 | T5 (★★) | Finali T4 e Lapras nello store |
 
-**Squadra, riserve e store.** Si sceglie uno starter (Bulbasaur, Charmander o Squirtle) e si parte con 2 monete, cioè al massimo 2 dei 3 Pokémon T1 dello store. Le riserve sono 4: con la squadra da 6 fanno 10 Pokémon per 9 tipi, e le copie identiche in attesa di merge occupano un solo posto. Lo store ha 3 slot, al massimo una copia per specie, refresh gratuito a ogni piano e reroll a 2 monete. Le entrate crescono con le fasi (tabella sotto), così anche a fine run ogni piano permette un reroll e un acquisto senza risparmiare per più piani.
+**Squadra, riserve e store.** Si sceglie uno starter (Bulbasaur, Charmander o Squirtle) e si parte con 2 monete, cioè al massimo 2 dei 3 Pokémon T1 dello store. Le riserve sono 4: con la squadra da 6 fanno 10 Pokémon per i 14 tipi dello store (Dragon c'è solo tra i boss), e le copie identiche in attesa di merge occupano un solo posto. Lo store ha 3 slot, al massimo una copia per specie, refresh gratuito a ogni piano e reroll a 2 monete. Le entrate crescono con le fasi (tabella sotto), così anche a fine run ogni piano permette un reroll e un acquisto senza risparmiare per più piani.
 
 | Fase | T1 | T2 | T3 | T4 |
 | --- | --- | --- | --- | --- |
@@ -382,7 +384,9 @@ Presenze di tipo nello store, contando i doppi tipi: Flying 9, Water 8, Poison 8
 
 In tutto circa 190 monete a run. Il ★★ richiede 3 copie della forma finale: con 2 copie e queste entrate quasi tutta la collezione diventerebbe T5 entro il piano 50.
 
-**Economia verificata anche sul giocatore medio.** Lo script `balance/simulate_shop.py` simula due profili: l'esperto, che non spreca monete, e il giocatore medio, che fa reroll per gusto anche restando a zero, salta copie utili e compra d'impulso. Gli sblocchi decidono quando arrivano le forme finali, il numero di copie quante linee sono complete al piano 40: con il merge a 2 le linee finali sono 7,8 su 8, con il merge a 3 solo 5,7.
+> **Da rifare.** La simulazione qui sotto è stata fatta sul vecchio roster a 9 tipi e 50 forme: va ripetuta con il roster attuale (55 forme, 15 tipi, doppi tipi) prima di confermare entrate e costo del ★★.
+
+**Economia verificata anche sul giocatore medio (roster vecchio).** Lo script `balance/simulate_shop.py` simula due profili: l'esperto, che non spreca monete, e il giocatore medio, che fa reroll per gusto anche restando a zero, salta copie utili e compra d'impulso. Gli sblocchi decidono quando arrivano le forme finali, il numero di copie quante linee sono complete al piano 40: con il merge a 2 le linee finali sono 7,8 su 8, con il merge a 3 solo 5,7.
 
 | Economia (squadra 6 + 4 riserve) | Giocatore | Linee finali al piano 40 | Run con almeno 6 finali | ★★ al piano 50 |
 | --- | --- | --- | --- | --- |
@@ -407,9 +411,9 @@ Con l'economia scelta anche il giocatore medio arriva alla fase 5 con la squadra
 | --- | --- |
 | Base T1 | 1 |
 | Base T2 | 2 |
-| T2 senza evoluzione (Tangela, Mr. Mime) | 3 |
-| T3 senza evoluzione (Kangaskhan, Magmar, Electabuzz, Rhydon) | 6 |
-| T4 senza evoluzione (Lapras) | 8 |
+| T2 senza evoluzione (Tangela) | 3 |
+| T3 senza evoluzione (Mr. Mime, Scyther, Pinsir, Jynx) | 6 |
+| T4 senza evoluzione (Lapras, Aerodactyl) | 8 |
 | Stadio evoluto | Doppio del costo con il merge (sotto) |
 | T5 | Non si compra: solo merge ★★ o boss del piano 40 |
 
@@ -442,6 +446,7 @@ In totale 41 boss: con i 55 dello store sono 96 Pokémon su 151.
 - [ ] Slot vuoto: dopo l'MVP valutare il bersaglio adiacente (si attacca il nemico più vicino)
 - [ ] Elenco definitivo dei modificatori permanenti
 - [ ] Probabilità di Mew al piano 50
+- [ ] Rifare la simulazione dell'economia (`balance/simulate_shop.py`) sul roster attuale
 - [ ] Confermare in playtest entrate e costo del ★★; interessi (+1 ogni 5 monete risparmiate, massimo +2) dopo l'MVP
 - [ ] Prezzo di vendita e monete perse con una sconfitta (si perde una parte, importo da tarare)
 
@@ -482,9 +487,9 @@ Due ruoli con cartelle distinte e un contratto congelato in settimana 1: Dev A n
 | Area | Dev A — Motore & Agentic | Dev B — Piattaforma & UI |
 | --- | --- | --- |
 | Cartelle di proprietà | `domain/`, `data/`, `tests/unit`, `tests/contract`, `tests/golden`, `.agents/skills/`, `agent/` (opzionale) | `api/`, `application/`, `infrastructure/`, `frontend/`, `Dockerfile`, `compose.yaml`, `.github/`, `tests/integration`, `tests/e2e` |
-| Meccaniche | Tipi e moltiplicatori, loop a tick, barra HP condivisa, passive elementali, boss, evoluzioni, generatore avversari per piano | Store, box e schieramento in React; replay animato; ricompensa boss; schermate vite e game over; layout responsive e touch |
+| Meccaniche | Tipi e moltiplicatori, loop a tick, barra HP condivisa, effetti di stato, boss, evoluzioni, generatore avversari per piano | Store, box e schieramento in React; replay animato; ricompensa boss; schermate vite e game over; layout responsive e touch |
 | Criteri del professore | Unit test (copertura, AAA, mock e spy), lint e tipi, SOLID, skill dell'agente | Pipeline, Docker e delivery, E2E con BDD e Page Object, cross-platform, README |
-| Scambio per sprint (esempi) | S2: primo scenario BDD del merge; S4: job della matrice OS | S1: passiva Water con i suoi unit test; S3: `RunModifier` di un boss |
+| Scambio per sprint (esempi) | S2: primo scenario BDD del merge; S4: job della matrice OS | S1: effetto `Burn` con i suoi unit test; S3: `RunModifier` di un boss |
 | Condiviso, in pair | `AGENTS.md`, `api/schemas.py` (contratti), `pyproject.toml`, `docs/game-rules.md`, `docs/report.md` | Idem |
 
 ### 3.2 Contratti di interfaccia
@@ -547,7 +552,7 @@ class BattleResult:
 
 | Prefisso del branch | Uso | Esempio |
 | --- | --- | --- |
-| `feat/` | Nuova funzionalità | `feat/23-fire-burn-passive` |
+| `feat/` | Nuova funzionalità | `feat/23-burn-status-effect` |
 | `fix/` | Correzione | `fix/41-reroll-cost-not-deducted` |
 | `test/` | Solo test | `test/37-merge-bdd-scenario` |
 | `balance/` | Modifiche ai dati di bilanciamento | `balance/raichu-power` |
@@ -570,10 +575,10 @@ class BattleResult:
 
 **Code review reciproca.** Ogni PR riceve commenti scritti, non solo un'approvazione: il criterio da 4 punti chiede PR "revisionate e commentate". Chi revisiona controlla test che falliscono senza la modifica, nomi chiari in inglese, assenza di `random` globale nel motore, nessuna costante di bilanciamento nel codice. Commenti con prefisso `blocking:` o `nit:`.
 
-**Conventional Commits**, in inglese. Tipi `feat`, `fix`, `test`, `refactor`, `docs`, `ci`, `build`, `chore`, `perf`; scope `engine`, `passive`, `boss`, `shop`, `run`, `api`, `ui`, `agents`, `data`, `docker`.
+**Conventional Commits**, in inglese. Tipi `feat`, `fix`, `test`, `refactor`, `docs`, `ci`, `build`, `chore`, `perf`; scope `engine`, `effect`, `boss`, `shop`, `run`, `api`, `ui`, `agents`, `data`, `docker`.
 
 ```text
-feat(passive): add burn damage-over-time for fire type
+feat(effect): add burn damage-over-time status effect
 fix(shop): deduct reroll cost before drawing new offers
 test(e2e): add bdd scenario for evolution by merge
 docs(agents): add add-species skill
@@ -601,7 +606,7 @@ Le linee guida chiedono l'approvazione dell'idea prima di iniziare il progetto.
 ### 4.1 Assunzioni
 
 - 8 ore a settimana a testa, quindi 16 ore di team a settimana e circa 176 ore in totale.
-- Roster: un gruppo ristretto di Pokémon della prima generazione (da scegliere) con i 15 tipi e i doppi tipi, i 151 solo dopo l'esame, 5 tier, 5 boss per run estratti da un pool (sezione 2.6).
+- Roster: un gruppo ristretto di Pokémon della prima generazione (55 forme nello store e 41 boss, sezione 2.6) con i 15 tipi e i doppi tipi, i 151 solo dopo l'esame, 5 tier, 5 boss per run estratti da un pool (sezione 2.6).
 - Si contano settimane lavorative: le vacanze di Natale spostano il calendario di 1–2 settimane.
 - Le linee guida sono provvisorie: la tabella 2.5 va ricontrollata quando esce la versione definitiva.
 
@@ -615,8 +620,8 @@ I gate sono di qualità, non di calendario: lo sprint successivo parte solo quan
 | --- | --- | --- | --- | --- |
 | S0 Fondamenta | 1 | Schema dati Pydantic con nomi inglesi, `TypeChart` con 15 tipi e doppi tipi, 10 specie tier 1–2, `docs/game-rules.md`; `AGENTS.md` v1 in pair | Repo pubblico, topic, regola su `main`; uv, ruff, type checker, pre-commit; `ci.yml` dalla pipeline qd-starter-pack con soglia 90% e matrice su 3 sistemi operativi; Dockerfile e `.dockerignore`; scheletro React | Contratti v0 congelati; CI verde su 3 sistemi operativi; `AGENTS.md` e prime 2 skill |
 | S1 Motore | 2–3 | Loop a tick con cadenza d'attacco data dalla velocità, barra HP condivisa, scontri speculari in parallelo, mossa unica (fisica o speciale), `DamageCalculator`, `BattleEvent`, `RandomSource`, test golden; skill `add-species` e `write-unit-test-aaa` | API `POST /runs` e `/battles`; schermate di schieramento e replay contro `mock.ts`, layout responsive di base | Battaglia 6 vs 6 riprodotta nel browser, anche in viewport smartphone |
-| S2 Torre e store | 4–5 | `Run` (50 piani, 3 vite, monete piene o dimezzate), `Shop` con tier e reroll, vendita, `MergeService`, generatore avversari, motore degli effetti di stato (bruciatura, paralisi) con i suoi test, roster ridotto | Store e box con dnd-kit (anche touch), SQLite, primi 2 scenari BDD con Page Object in `e2e.yml`, `docker-publish.yml` su ghcr.io | **MVP `v0.1.0`**: 50 piani giocabili senza boss |
-| S3 Gameplay completo | 6–7 | Boss ogni 10 piani (`BossSide`), boss sempre ottenuto e scelta 1 di 3 (+1 vita, effetto di stato, modificatore generico come `RunModifier`), tier migliori dopo ogni boss, effetti di stato come modificatori per tipo, roster definitivo per l'esame | UI boss e ricompensa, scenari BDD di sconfitta e boss, `compose.yaml` con servizio E2E, immagine amd64 + arm64 | Run completa da 1 a 50 con 5 boss |
+| S2 Torre e store | 4–5 | `Run` (50 piani, 3 vite, monete perse con la sconfitta da tarare), `Shop` con tier e reroll, vendita, `MergeService`, generatore avversari, motore degli effetti di stato (bruciatura, paralisi) con i suoi test, primo blocco del roster | Store e box con dnd-kit (anche touch), SQLite, primi 2 scenari BDD con Page Object in `e2e.yml`, `docker-publish.yml` su ghcr.io | **MVP `v0.1.0`**: 50 piani giocabili senza boss |
+| S3 Gameplay completo | 6–7 | Boss ogni 10 piani (`BossSide`), boss sempre ottenuto e scelta 1 di 3 (+1 vita, effetto di stato, modificatore generico come `RunModifier`), tier migliori dopo ogni boss, effetti di stato come modificatori per tipo, roster completo (55 forme e 41 boss) | UI boss e ricompensa, scenari BDD di sconfitta e boss, `compose.yaml` con servizio E2E, immagine amd64 + arm64 | Run completa da 1 a 50 con 5 boss |
 | S4 Qualità e delivery | 8–9 | Bilanciamento con uno script di simulazione sui dati; aggiornamento di skill e `AGENTS.md` (Consolidate); bozza della relazione (architettura e scelte); agente MCP solo se tutto è verde | E2E con profili tablet e smartphone, rifinitura touch; `release.yml` e deploy online; README con screenshot e link; configurazioni di debug VS Code | Cross-platform dimostrato; app online |
 | S5 Consolidamento | 10–11 | Bug, tuning finale, relazione completa (criteri soddisfatti e uso degli agenti) | Bug, rifinitura UI, chiusura di PR, branch e issue; prova della presentazione | **Consegna `v1.0.0`** e email al professore per fissare la presentazione |
 
@@ -631,12 +636,12 @@ Gran parte dei criteri riguarda come lavorate dal primo commit: `AGENTS.md`, Con
 | CI con lint, formattazione, tipi, test, copertura ≥ 90%, matrice 3 sistemi operativi | MVP | S0 |
 | Dockerfile e `.dockerignore` | MVP | S0 |
 | Battaglia 6 vs 6 con barra HP condivisa e moltiplicatori di tipo | MVP | S1 |
-| Torre da 50 piani, 3 vite, monete piene o dimezzate | MVP | S2 |
+| Torre da 50 piani, 3 vite, monete perse con la sconfitta (da tarare) | MVP | S2 |
 | Store a tier, reroll, vendita, box, merge con evoluzione | MVP | S2 |
-| Motore degli effetti di stato (bruciatura, paralisi), roster ridotto | MVP | S2 |
+| Motore degli effetti di stato (bruciatura, paralisi), primo blocco del roster | MVP | S2 |
 | Raid Boss ogni 10 piani e 3 ricompense | Gameplay completo | S3 |
 | Modificatori permanenti come ricompensa e tier migliori dopo ogni boss | Gameplay completo | S3 |
-| Effetti di stato come modificatori per tipo, roster definitivo per l'esame | Gameplay completo | S3 |
+| Effetti di stato come modificatori per tipo, roster completo (55 forme e 41 boss) | Gameplay completo | S3 |
 | Bilanciamento | Gameplay completo | S4–S5 |
 | E2E BDD + Page Object eseguiti in CI | Integrazione avanzata | S2–S3 |
 | Immagine multi-architettura su ghcr.io, `compose.yaml` | Integrazione avanzata | S2–S3 |
@@ -650,8 +655,8 @@ Gran parte dei criteri riguarda come lavorate dal primo commit: `AGENTS.md`, Con
 1. **Approvazione del professore** blocca tutto. Contromisura: email questa settimana; nell'attesa si studiano le slide e si prepara in locale la bozza di `AGENTS.md`.
 2. **Contratti v0 (S0)** bloccano UI e API. Contromisura: si scrivono in pair il primo giorno; la UI usa `mock.ts`.
 3. **`AGENTS.md` e regola su `main` (S0)** vanno attivi prima della prima PR: le PR fatte prima non dimostrano il workflow.
-4. **Determinismo (`RandomSource` + seed)** blocca test golden ed E2E stabili. Va fatto in S1 prima di qualsiasi passiva con probabilità.
-5. **Motore (S1)** blocca store e boss. Le passive si aggiungono solo con il loop a tick stabile.
+4. **Determinismo (`RandomSource` + seed)** blocca test golden ed E2E stabili. Va fatto in S1 prima di qualsiasi effetto di stato con probabilità.
+5. **Motore (S1)** blocca store e boss. Gli effetti di stato si aggiungono solo con il loop a tick stabile.
 6. **`Run` e generatore avversari (S2)** bloccano i boss e la torre completa.
 7. **Healthcheck e Compose (S3)** bloccano gli E2E completi in CI.
 8. **Gameplay completo (S3)** blocca il bilanciamento: bilanciare prima dei boss significa rifarlo.
@@ -662,7 +667,7 @@ Gran parte dei criteri riguarda come lavorate dal primo commit: `AGENTS.md`, Con
 | --- | --- | --- | --- | --- |
 | Approvazione che tarda o chiede modifiche all'idea | Media | Alto | Email subito, idea descritta per funzionalità, MVP già ridotto e indicato come tale | Nessuna risposta dopo 2 settimane |
 | Copertura sotto il 90% | Media | Alto (3 punti) | Logica tutta in Python e UI sottile; soglia bloccante dal primo giorno; test in ogni PR | Copertura che scende per due PR di fila |
-| Scope eccessivo (151 specie, 15 tipi) | Alta | Alto | Roster ristretto per l'esame, i 151 dopo l'esame; effetti di stato come modificatori per tipo invece di 15 passive | A metà S2 lo store non è giocabile |
+| Scope eccessivo (151 specie, 15 tipi) | Alta | Alto | Roster ristretto per l'esame, i 151 dopo l'esame; effetti di stato come modificatori per tipo invece di passive per Pokémon | A metà S2 lo store non è giocabile |
 | Battaglie non riproducibili | Media | Alto | Mai `random` globale nel motore; `RandomSource` iniettato; regola in `AGENTS.md` | Un test golden fallisce "a volte" |
 | Test che passano su Linux e falliscono su Windows o macOS | Media | Medio | `pathlib`, `.gitattributes` per i fine riga, matrice attiva dal primo giorno | Job Windows rosso |
 | Drag & drop scomodo al tocco | Media | Medio | dnd-kit con sensori touch; in alternativa tocca per scegliere e tocca per posizionare | Scenario BDD mobile instabile |
