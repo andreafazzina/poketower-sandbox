@@ -2,7 +2,7 @@
 
 > Versione italiana di `docs/game-rules.md`, solo per consultazione: in caso di differenze vale la versione inglese.
 > I numeri segnati **(da tarare)** sono provvisori: stanno in `data/*.json` e si bilanciano nello sprint S4.
-> Ultimo aggiornamento: 1° dicembre 2026.
+> Ultimo aggiornamento: 20 dicembre 2026.
 > Dettagli: [roster](game-design/roster.it.md) · [boss](game-design/bosses.it.md) · [economia](game-design/economy.it.md) · [tabella dei tipi](game-design/type-chart.it.md) · [statistiche](game-design/stats.it.md) · [mosse](game-design/moves.it.md)
 
 ## 1. Panoramica
@@ -94,7 +94,7 @@ Il giocatore vede la squadra nemica, compreso quale Pokémon occupa quale slot, 
 
 ### 3.5 Danno
 
-```
+```text
 danno = potenza × (Atk / Def) × STAB × efficacia × k
 ```
 
@@ -116,6 +116,7 @@ danno = potenza × (Atk / Def) × STAB × efficacia × k
 
 - Una battaglia dura al massimo `max_ticks` tick **(da tarare, di default 600)**.
 - Se allo scadere del tempo entrambe le barre sono ancora sopra 0, vince la squadra con la **percentuale di HP residua più alta**.
+- La battaglia finisce in pareggio solo se le due percentuali sono identiche.
 
 ## 4. Run
 
@@ -123,6 +124,8 @@ danno = potenza × (Atk / Def) × STAB × efficacia × k
 
 - 50 piani, con un boss ogni 10 piani (10, 20, 30, 40, 50).
 - Il giocatore parte con **3 vite** (massimo 3).
+- All'inizio della run il giocatore sceglie uno starter: Bulbasaur, Charmander o Squirtle.
+- Monete iniziali: 2 **(da tarare)**.
 - **Sconfitta:** −1 vita e meno monete per quel piano **(da tarare)**. Con 0 vite la run finisce.
 
 ### 4.2 Squadra e panchina
@@ -140,7 +143,7 @@ danno = potenza × (Atk / Def) × STAB × efficacia × k
 ### 4.4 Merge ed evoluzione
 
 - **2 copie identiche** → evolvono nello stadio successivo.
-- **3 copie identiche** di una forma finale (o di un Pokémon senza evoluzione) → una versione **★★ shiny**, con il totale di statistiche del tier successivo (T3 ★★ = T4, T4 ★★ = T5).
+- **3 copie identiche** di una forma finale (o di un Pokémon senza evoluzione) → una versione **★★ shiny**, con il totale di statistiche del tier successivo (T2 ★★ = T3, T3 ★★ = T4, T4 ★★ = T5).
 - Lo shiny si mostra con un filtro di colore o un'icona, senza sprite ufficiali.
 - Le copie pronte a evolvere ma bloccate dal tier massimo della fase aspettano in panchina ed evolvono da sole appena si batte il boss che sblocca il loro tier.
 

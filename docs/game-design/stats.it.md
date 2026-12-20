@@ -8,8 +8,6 @@ Ogni Pokémon mantiene le **proporzioni** delle sue statistiche reali, scalate a
 Un Pokémon più forte del suo tier viene depotenziato, uno più debole potenziato, e il profilo resta lo stesso:
 Raticate rimane veloce e fragile, Golem lento e corazzato.
 
-## Statistiche
-
 HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. I valori base arrivano da PokéAPI.
 
 - **Attack / Defense** valgono per le mosse fisiche, **Sp. Atk / Sp. Def** per quelle speciali.
@@ -29,7 +27,7 @@ HP, Attack, Defense, Sp. Atk, Sp. Def, Speed. I valori base arrivano da PokéAPI
 
 ## Normalizzazione
 
-```
+```text
 stat = round(stat_base / totale_base × totale_tier × (1 + stat_modifier))
 ```
 
@@ -40,7 +38,7 @@ stat = round(stat_base / totale_base × totale_tier × (1 + stat_modifier))
 ## Forme ★★
 
 Una forma ★★ mantiene le stesse proporzioni e viene scalata al totale del **tier successivo**:
-un T3 ★★ usa il totale del T4, un T4 ★★ quello del T5.
+un T2 ★★ usa il totale del T3, un T3 ★★ quello del T4, un T4 ★★ quello del T5.
 
 ## Boss
 

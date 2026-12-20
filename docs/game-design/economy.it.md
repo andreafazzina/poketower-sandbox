@@ -73,7 +73,7 @@ Circa 190 monete a run. Una sconfitta dà meno monete per quel piano **(da tarar
 
 Lo store calcola da solo i prezzi delle forme evolute, quindi nessun prezzo è scritto a mano:
 
-```
+```text
 prezzo(forma evoluta) = 2 × prezzo(forma base) × copie necessarie
 ```
 
