@@ -519,17 +519,17 @@ class BattleResult:
 
 **Confine 2 — API ↔ UI (REST JSON).** Gli schemi Pydantic generano `openapi.json`; `openapi-typescript` produce `frontend/src/api/types.gen.ts`. Dev B lavora contro `mock.ts` finché l'endpoint reale non esiste.
 
-| Metodo e percorso | Scopo | Risposta |
-| --- | --- | --- |
-| `POST /api/runs` | Nuova run (seed opzionale) | `RunState`: piano 1, 3 vite, monete iniziali, store |
-| `GET /api/runs/{id}` | Stato corrente | `RunState` |
-| `POST /api/runs/{id}/shop/buy` | Compra l'offerta `index` | `RunState` (eventuale merge ed evoluzione già applicati) |
-| `POST /api/runs/{id}/shop/reroll` | Nuove proposte a pagamento | `RunState` |
-| `POST /api/runs/{id}/units/{uid}/sell` | Vendita con rimborso | `RunState` |
-| `PUT /api/runs/{id}/lineup` | Posizioni 1–6 e box | `RunState` |
-| `POST /api/runs/{id}/battles` | Combatte il piano corrente | `BattleOutcome`: `BattleResult` + monete + vite + prossima fase |
-| `POST /api/runs/{id}/boss-reward` | Scelta 1 di 3 dopo un boss | `RunState` |
-| `GET /api/health` | Healthcheck per Docker e CI | `{"status": "ok"}` |
+| Metodo e percorso                      | Scopo                       | Risposta                                                        |
+| -------------------------------------- | --------------------------- | --------------------------------------------------------------- |
+| `POST /api/runs`                       | Nuova run (seed opzionale)  | `RunState`: piano 1, 3 vite, monete iniziali, store             |
+| `GET /api/runs/{id}`                   | Stato corrente              | `RunState`                                                      |
+| `POST /api/runs/{id}/shop/buy`         | Compra l'offerta `index`    | `RunState` (eventuale merge ed evoluzione già applicati)        |
+| `POST /api/runs/{id}/shop/reroll`      | Nuove proposte a pagamento  | `RunState`                                                      |
+| `POST /api/runs/{id}/units/{uid}/sell` | Vendita con rimborso        | `RunState`                                                      |
+| `PUT /api/runs/{id}/lineup`            | Posizioni 1–6 e box         | `RunState`                                                      |
+| `POST /api/runs/{id}/battles`          | Combatte il piano corrente  | `BattleOutcome`: `BattleResult` + monete + vite + prossima fase |
+| `POST /api/runs/{id}/boss-reward`      | Scelta 1 di 3 dopo un boss  | `RunState`                                                      |
+| `GET /api/health`                      | Healthcheck per Docker e CI | `{"status": "ok"}`                                              |
 
 ### 3.3 Regole anti-conflitto
 
@@ -616,14 +616,14 @@ Le linee guida chiedono l'approvazione dell'idea prima di iniziare il progetto.
 
 I gate sono di qualità, non di calendario: lo sprint successivo parte solo quando l'uscita verificabile in tabella è vera su `main` con CI verde.
 
-| Sprint | Settimane | Dev A — Motore & Agentic | Dev B — Piattaforma & UI | Uscita verificabile |
-| --- | --- | --- | --- | --- |
-| S0 Fondamenta | 1 | Schema dati Pydantic con nomi inglesi, `TypeChart` con 15 tipi e doppi tipi, 10 specie tier 1–2, `docs/game-rules.md`; `AGENTS.md` v1 in pair | Repo pubblico, topic, regola su `main`; uv, ruff, type checker, pre-commit; `ci.yml` dalla pipeline qd-starter-pack con soglia 90% e matrice su 3 sistemi operativi; Dockerfile e `.dockerignore`; scheletro React | Contratti v0 congelati; CI verde su 3 sistemi operativi; `AGENTS.md` e prime 2 skill |
-| S1 Motore | 2–3 | Loop a tick con cadenza d'attacco data dalla velocità, barra HP condivisa, scontri speculari in parallelo, mossa unica (fisica o speciale), `DamageCalculator`, `BattleEvent`, `RandomSource`, test golden; skill `add-species` e `write-unit-test-aaa` | API `POST /runs` e `/battles`; schermate di schieramento e replay contro `mock.ts`, layout responsive di base | Battaglia 6 vs 6 riprodotta nel browser, anche in viewport smartphone |
-| S2 Torre e store | 4–5 | `Run` (50 piani, 3 vite, monete perse con la sconfitta da tarare), `Shop` con tier e reroll, vendita, `MergeService`, generatore avversari, motore degli effetti di stato (bruciatura, paralisi) con i suoi test, primo blocco del roster | Store e box con dnd-kit (anche touch), SQLite, primi 2 scenari BDD con Page Object in `e2e.yml`, `docker-publish.yml` su ghcr.io | **MVP `v0.1.0`**: 50 piani giocabili senza boss |
-| S3 Gameplay completo | 6–7 | Boss ogni 10 piani (`BossSide`), boss sempre ottenuto e scelta 1 di 3 (+1 vita, effetto di stato, modificatore generico come `RunModifier`), tier migliori dopo ogni boss, effetti di stato come modificatori per tipo, roster completo (55 forme e 41 boss) | UI boss e ricompensa, scenari BDD di sconfitta e boss, `compose.yaml` con servizio E2E, immagine amd64 + arm64 | Run completa da 1 a 50 con 5 boss |
-| S4 Qualità e delivery | 8–9 | Bilanciamento con uno script di simulazione sui dati; aggiornamento di skill e `AGENTS.md` (Consolidate); bozza della relazione (architettura e scelte); agente MCP solo se tutto è verde | E2E con profili tablet e smartphone, rifinitura touch; `release.yml` e deploy online; README con screenshot e link; configurazioni di debug VS Code | Cross-platform dimostrato; app online |
-| S5 Consolidamento | 10–11 | Bug, tuning finale, relazione completa (criteri soddisfatti e uso degli agenti) | Bug, rifinitura UI, chiusura di PR, branch e issue; prova della presentazione | **Consegna `v1.0.0`** e email al professore per fissare la presentazione |
+| Sprint                | Settimane | Dev A — Motore & Agentic                                                                                                                                                                                                                                     | Dev B — Piattaforma & UI                                                                                                                                                                                           | Uscita verificabile                                                                  |
+| --------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| S0 Fondamenta         | 1         | Schema dati Pydantic con nomi inglesi, `TypeChart` con 15 tipi e doppi tipi, 10 specie tier 1–2, `docs/game-rules.md`; `AGENTS.md` v1 in pair                                                                                                                | Repo pubblico, topic, regola su `main`; uv, ruff, type checker, pre-commit; `ci.yml` dalla pipeline qd-starter-pack con soglia 90% e matrice su 3 sistemi operativi; Dockerfile e `.dockerignore`; scheletro React | Contratti v0 congelati; CI verde su 3 sistemi operativi; `AGENTS.md` e prime 2 skill |
+| S1 Motore             | 2–3       | Loop a tick con cadenza d'attacco data dalla velocità, barra HP condivisa, scontri speculari in parallelo, mossa unica (fisica o speciale), `DamageCalculator`, `BattleEvent`, `RandomSource`, test golden; skill `add-species` e `write-unit-test-aaa`      | API `POST /runs` e `/battles`; schermate di schieramento e replay contro `mock.ts`, layout responsive di base                                                                                                      | Battaglia 6 vs 6 riprodotta nel browser, anche in viewport smartphone                |
+| S2 Torre e store      | 4–5       | `Run` (50 piani, 3 vite, monete perse con la sconfitta da tarare), `Shop` con tier e reroll, vendita, `MergeService`, generatore avversari, motore degli effetti di stato (bruciatura, paralisi) con i suoi test, primo blocco del roster                    | Store e box con dnd-kit (anche touch), SQLite, primi 2 scenari BDD con Page Object in `e2e.yml`, `docker-publish.yml` su ghcr.io                                                                                   | **MVP `v0.1.0`**: 50 piani giocabili senza boss                                      |
+| S3 Gameplay completo  | 6–7       | Boss ogni 10 piani (`BossSide`), boss sempre ottenuto e scelta 1 di 3 (+1 vita, effetto di stato, modificatore generico come `RunModifier`), tier migliori dopo ogni boss, effetti di stato come modificatori per tipo, roster completo (55 forme e 41 boss) | UI boss e ricompensa, scenari BDD di sconfitta e boss, `compose.yaml` con servizio E2E, immagine amd64 + arm64                                                                                                     | Run completa da 1 a 50 con 5 boss                                                    |
+| S4 Qualità e delivery | 8–9       | Bilanciamento con uno script di simulazione sui dati; aggiornamento di skill e `AGENTS.md` (Consolidate); bozza della relazione (architettura e scelte); agente MCP solo se tutto è verde                                                                    | E2E con profili tablet e smartphone, rifinitura touch; `release.yml` e deploy online; README con screenshot e link; configurazioni di debug VS Code                                                                | Cross-platform dimostrato; app online                                                |
+| S5 Consolidamento     | 10–11     | Bug, tuning finale, relazione completa (criteri soddisfatti e uso degli agenti)                                                                                                                                                                              | Bug, rifinitura UI, chiusura di PR, branch e issue; prova della presentazione                                                                                                                                      | **Consegna `v1.0.0`** e email al professore per fissare la presentazione             |
 
 ### 4.3 MVP, gameplay completo, integrazioni avanzate
 
